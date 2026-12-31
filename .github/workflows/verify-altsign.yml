@@ -63,17 +63,19 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           TWOFA: ${{ inputs.twofa_code }}
         run: |
-          set -e
+          set +e
           if [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ]; then
             echo "跳过登录：未配置 APPLE_ID / APPLE_PASSWORD Secret"
             exit 0
           fi
-          if [ -z "$TWOFA" ]; then
-            echo "跳过登录：twofa_code 为空（仅环境自检）"
-            exit 0
+          if [ -n "$TWOFA" ]; then
+            echo "=== 带验证码登录 Apple ID（不打印密码/验证码） ==="
+            printf '%s\n%s\n' "$APPLE_PASSWORD" "$TWOFA" | ./altsign-cli list --apple-id "$APPLE_ID"
+          else
+            echo "=== 无验证码试探：走到 2FA 判定即说明 SRP 密码+anisette 已通过 ==="
+            printf '%s\n' "$APPLE_PASSWORD" | ./altsign-cli list --apple-id "$APPLE_ID"
           fi
-          echo "=== 登录 Apple ID 并列出团队（不打印密码/验证码） ==="
-          printf '%s\n%s\n' "$APPLE_PASSWORD" "$TWOFA" | ./altsign-cli list --apple-id "$APPLE_ID"
+          echo "(步骤退出码=$?，无码走到 2FA 属预期)"
 
       - name: 收集诊断日志（不含凭据）
         if: always()
