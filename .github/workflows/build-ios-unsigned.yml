@@ -1,0 +1,55 @@
+name: iOS 未签名包构建
+
+# 触发方式：手动点 Run workflow，或推送 v* 标签出包。
+# 日常提交不自动构建，避免消耗 macOS runner 额度。
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  FLUTTER_VERSION: '3.50.4'
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 环境信息（排错用）
+        run: |
+          flutter --version
+          xcodebuild -version
+
+      - name: 获取依赖
+        run: flutter pub get
+
+      - name: 静态分析
+        run: flutter analyze
+
+      - name: 运行测试
+        run: flutter test
+
+      # 免费账号无法在云端签名，这里只出未签名 IPA；
+      # 下载后由 Windows 上的 Sideloadly / Impactor 用个人 Apple ID 签名装机。
+      # 后续若加入付费会员，可在此步骤导入 p12 与描述文件改为签名打包。
+      - name: 构建未签名 IPA
+        run: flutter build ipa --release --no-codesign
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: audiobook-reader-unsigned-ipa
+          path: build/ios/ipa/*.ipa
+          retention-days: 14
+          if-no-files-found: error
