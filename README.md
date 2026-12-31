@@ -35,7 +35,7 @@ flutter build ios      # 本机 Windows 不可用；iOS 构建只在云端 Mac �
 
 ## 三、云端出包步骤
 
-1. 在 GitHub 新建一个**公开仓库**（公开仓库 Actions 免费额度充足；私有仓库按 macOS 分钟计费）。
+1. GitHub 公开仓库：https://github.com/leekale/audiobook_reader （公开仓库 Actions 免费额度充足；私有仓库按 macOS 分钟计费）。
 2. 把本工程代码推送到仓库：
 
    ```powershell
@@ -43,7 +43,7 @@ flutter build ios      # 本机 Windows 不可用；iOS 构建只在云端 Mac �
    git add .
    git commit -m "一期骨架：txt 导入 + 分段朗读"
    git branch -M main
-   git remote add origin <仓库地址>
+   git remote add origin https://github.com/leekale/audiobook_reader.git
    git push -u origin main
    ```
 
