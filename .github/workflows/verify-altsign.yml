@@ -1,0 +1,78 @@
+name: 签名工具最小验证
+
+# 目的：在 GitHub 托管的 macOS runner 上验证 altsign-cli 能否跑通、
+# 原生 anisette（AOSKit）是否被苹果接受、免费 ID 能否登录并列出团队。
+# 公开仓：本流程不打包、不上传 session.plist 或任何令牌；日志不含密码/验证码。
+#
+# 用法：
+#   1. 先在仓库 Settings → Secrets and variables → Actions 配置两个 Secret：
+#        APPLE_ID      你的 Apple ID 邮箱
+#        APPLE_PASSWORD 该 Apple ID 密码
+#   2. 手动 Run workflow；只做环境自检就留空 twofa_code。
+#   3. 要走真实登录时，手机会收到双重认证码，填入 twofa_code 后再触发。
+
+on:
+  workflow_dispatch:
+    inputs:
+      twofa_code:
+        description: 本次登录的 6 位双重认证码（留空则只做环境自检，不登录）
+        required: false
+        default: ''
+
+env:
+  ALTSIGN_VERSION: 'v0.3.2'
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: 系统与依赖自检
+        run: |
+          echo "=== OS / 架构 ==="
+          sw_vers
+          uname -m
+          echo "=== Xcode CLT ==="
+          xcodebuild -version || true
+          echo "=== OpenSSL 3 ==="
+          /opt/homebrew/opt/openssl@3/bin/openssl version || echo "openssl@3 missing"
+          echo "=== 原生 anisette 框架 ==="
+          if [ -d /System/Library/PrivateFrameworks/AOSKit.framework ]; then
+            echo "AOSKit: present"
+          else
+            echo "AOSKit: MISSING"
+          fi
+          if [ -d /System/Library/PrivateFrameworks/AuthKit.framework ]; then
+            echo "AuthKit: present"
+          else
+            echo "AuthKit: MISSING"
+          fi
+
+      - name: 下载并运行 altsign-cli
+        run: |
+          set -e
+          curl -fL --retry 2 -o altsign-cli \
+            "https://github.com/xhzq233/altsign-cli/releases/download/${{ env.ALTSIGN_VERSION }}/altsign-cli"
+          chmod +x altsign-cli
+          file altsign-cli
+          ./altsign-cli --help
+
+      - name: 登录验证（需 Secret：APPLE_ID / APPLE_PASSWORD）
+        if: ${{ inputs.twofa_code != '' && secrets.APPLE_ID != '' && secrets.APPLE_PASSWORD != '' }}
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TWOFA: ${{ inputs.twofa_code }}
+        run: |
+          set -e
+          echo "=== 登录 Apple ID 并列出团队（不打印密码/验证码） ==="
+          printf '%s\n%s\n' "$APPLE_PASSWORD" "$TWOFA" | ./altsign-cli list --apple-id "$APPLE_ID"
+
+      - name: 收集诊断日志（不含凭据）
+        if: always()
+        run: |
+          for f in "$TMPDIR"/altsign-*.log; do
+            [ -e "$f" ] || continue
+            echo "=== $f ==="
+            cat "$f"
+          done
