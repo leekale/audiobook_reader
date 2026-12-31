@@ -40,16 +40,28 @@ jobs:
       - name: 运行测试
         run: flutter test
 
-      # 免费账号无法在云端签名，这里只出未签名 IPA；
+      # 免费账号无法在云端签名。--no-codesign 下 Flutter 只出 xcarchive、跳过 IPA，
+      # 这里从 xcarchive 取出 .app，手动组装成标准未签名 IPA（Payload/xxx.app）。
       # 下载后由 Windows 上的 Sideloadly / Impactor 用个人 Apple ID 签名装机。
-      # 后续若加入付费会员，可在此步骤导入 p12 与描述文件改为签名打包。
-      - name: 构建未签名 IPA
+      - name: 构建未签名归档
         run: flutter build ipa --release --no-codesign
+
+      - name: 从归档组装未签名 IPA
+        run: |
+          set -e
+          APP_PATH=$(find build/ios/archive -name '*.app' -maxdepth 5 | head -n 1)
+          echo "APP_PATH=$APP_PATH"
+          test -n "$APP_PATH"
+          rm -rf Payload audiobook-reader-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -rq audiobook-reader-unsigned.ipa Payload
+          ls -lh audiobook-reader-unsigned.ipa
 
       - name: 上传 IPA 产物
         uses: actions/upload-artifact@v4
         with:
           name: audiobook-reader-unsigned-ipa
-          path: build/ios/ipa/*.ipa
+          path: audiobook-reader-unsigned.ipa
           retention-days: 14
           if-no-files-found: error
