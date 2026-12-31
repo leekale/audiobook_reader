@@ -58,13 +58,20 @@ jobs:
           ./altsign-cli --help
 
       - name: 登录验证（需 Secret：APPLE_ID / APPLE_PASSWORD）
-        if: ${{ inputs.twofa_code != '' && secrets.APPLE_ID != '' && secrets.APPLE_PASSWORD != '' }}
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           TWOFA: ${{ inputs.twofa_code }}
         run: |
           set -e
+          if [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ]; then
+            echo "跳过登录：未配置 APPLE_ID / APPLE_PASSWORD Secret"
+            exit 0
+          fi
+          if [ -z "$TWOFA" ]; then
+            echo "跳过登录：twofa_code 为空（仅环境自检）"
+            exit 0
+          fi
           echo "=== 登录 Apple ID 并列出团队（不打印密码/验证码） ==="
           printf '%s\n%s\n' "$APPLE_PASSWORD" "$TWOFA" | ./altsign-cli list --apple-id "$APPLE_ID"
 
